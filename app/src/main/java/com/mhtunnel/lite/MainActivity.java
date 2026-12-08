@@ -2,6 +2,9 @@ package com.mhtunnel.lite;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -23,8 +26,25 @@ public class MainActivity extends Activity {
     private final int WHITE = Color.WHITE;
 
     private TextView status, connect, slow, v2ray;
+    private TextView statusSub;
+    private TextView connectionTimeValue, pingValue, dataUsageValue;
+
     private String selected = "SlowDNS";
     private boolean demoConnected = false;
+    private long sessionStartElapsed = 0L;
+
+    private final Handler timerHandler =
+            new Handler(Looper.getMainLooper());
+
+    private final Runnable timerRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!demoConnected) return;
+
+            updateSessionTimer();
+            timerHandler.postDelayed(this, 1000);
+        }
+    };
 
     private int dp(float value) {
         return (int) (value *
@@ -217,7 +237,7 @@ public class MainActivity extends Activity {
                 "DISCONNECTED", 13, WHITE, true);
         status.setGravity(Gravity.LEFT);
 
-        TextView statusSub = label(
+        statusSub = label(
                 "Ready to connect", 10,
                 Color.rgb(145, 165, 205), false);
         statusSub.setGravity(Gravity.LEFT);
@@ -292,18 +312,14 @@ public class MainActivity extends Activity {
         content.addView(connectOuter);
 
         connect.setOnClickListener(v -> {
-            demoConnected = !demoConnected;
-
-            if (demoConnected) {
-                status.setText("DEMO CONNECTED");
-                connect.setText("⏻\nDISCONNECT");
+            if (!demoConnected) {
+                startDemoSession();
 
                 Toast.makeText(this,
                         "Demo mode only — VPN is not connected",
                         Toast.LENGTH_LONG).show();
             } else {
-                status.setText("DISCONNECTED");
-                connect.setText("⏻\nCONNECT");
+                stopDemoSession();
             }
         });
 
@@ -316,13 +332,13 @@ public class MainActivity extends Activity {
         LinearLayout stats = horizontal();
 
         stats.addView(statCard(
-                "↑  UPLOAD", "0.00", "KB/s", CYAN));
+                "↑  UPLOAD", "--", "KB/s", CYAN));
 
         View statGap = new View(this);
         stats.addView(statGap, params(10, 1));
 
         stats.addView(statCard(
-                "↓  DOWNLOAD", "0.00", "KB/s", PURPLE));
+                "↓  DOWNLOAD", "--", "KB/s", PURPLE));
 
         content.addView(stats);
 
@@ -338,9 +354,19 @@ public class MainActivity extends Activity {
 
         space(details, 9);
 
-        details.addView(infoRow("Connection Time", "00:00:00"));
-        details.addView(infoRow("Ping", "-- ms"));
-        details.addView(infoRow("Data Usage", "0.00 MB"));
+        connectionTimeValue = label(
+                "00:00:00", 11, WHITE, true);
+        pingValue = label(
+                "-- ms", 11, WHITE, true);
+        dataUsageValue = label(
+                "Demo only", 11, GOLD, true);
+
+        details.addView(infoRow(
+                "Connection Time", connectionTimeValue));
+        details.addView(infoRow(
+                "Ping", pingValue));
+        details.addView(infoRow(
+                "Data Usage", dataUsageValue));
 
         content.addView(details);
 
@@ -380,6 +406,75 @@ public class MainActivity extends Activity {
         root.addView(scroll);
 
         setContentView(root);
+    }
+
+    private void startDemoSession() {
+        demoConnected = true;
+        sessionStartElapsed = SystemClock.elapsedRealtime();
+
+        status.setText("DEMO CONNECTED");
+        statusSub.setText("Demo session running");
+        connect.setText("⏻\nDISCONNECT");
+
+        updateSessionTimer();
+        timerHandler.removeCallbacks(timerRunnable);
+        timerHandler.postDelayed(timerRunnable, 1000);
+    }
+
+    private void stopDemoSession() {
+        demoConnected = false;
+        timerHandler.removeCallbacks(timerRunnable);
+
+        sessionStartElapsed = 0L;
+
+        status.setText("DISCONNECTED");
+        statusSub.setText("Ready to connect");
+        connect.setText("⏻\nCONNECT");
+
+        connectionTimeValue.setText("00:00:00");
+        dataUsageValue.setText("Demo only");
+    }
+
+    private void updateSessionTimer() {
+        if (!demoConnected || sessionStartElapsed == 0L) return;
+
+        long elapsedSeconds =
+                (SystemClock.elapsedRealtime() - sessionStartElapsed) / 1000L;
+
+        long hours = elapsedSeconds / 3600;
+        long minutes = (elapsedSeconds % 3600) / 60;
+        long seconds = elapsedSeconds % 60;
+
+        String time = String.format(
+                java.util.Locale.US,
+                "%02d:%02d:%02d",
+                hours, minutes, seconds
+        );
+
+        connectionTimeValue.setText(time);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (demoConnected) {
+            updateSessionTimer();
+            timerHandler.removeCallbacks(timerRunnable);
+            timerHandler.postDelayed(timerRunnable, 1000);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        timerHandler.removeCallbacks(timerRunnable);
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        timerHandler.removeCallbacks(timerRunnable);
+        super.onDestroy();
     }
 
     private void selectProtocol(String protocol) {
@@ -434,7 +529,7 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private LinearLayout infoRow(String name, String value) {
+    private LinearLayout infoRow(String name, TextView right) {
         LinearLayout row = horizontal();
 
         TextView left = label(
@@ -442,8 +537,6 @@ public class MainActivity extends Activity {
                 Color.rgb(160, 180, 220), false);
         left.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
 
-        TextView right = label(
-                value, 11, WHITE, true);
         right.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
 
         row.addView(left,
