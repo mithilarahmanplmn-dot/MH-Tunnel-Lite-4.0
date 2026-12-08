@@ -2,10 +2,8 @@ package com.mhtunnel.lite;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.VpnService;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.os.SystemClock;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -17,6 +15,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
+
+    private static final int VPN_PERMISSION_REQUEST = 1001;
 
     private final int BG = Color.rgb(3, 6, 22);
     private final int PANEL = Color.rgb(12, 19, 43);
@@ -31,23 +31,7 @@ public class MainActivity extends Activity {
     private TextView connectionTimeValue, pingValue, dataUsageValue;
 
     private String selected = "SlowDNS";
-    private boolean demoConnected = false;
-    private long sessionStartElapsed = 0L;
-
-    private final Handler timerHandler =
-            new Handler(Looper.getMainLooper());
-
-    private final Runnable timerRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (!demoConnected) return;
-
-            updateSessionTimer();
-            timerHandler.postDelayed(this, 1000);
-        }
-    };
-
-    private int dp(float value) {
+private int dp(float value) {
         return (int) (value *
                 getResources().getDisplayMetrics().density + 0.5f);
     }
@@ -303,17 +287,7 @@ public class MainActivity extends Activity {
 
         content.addView(connectOuter);
 
-        connect.setOnClickListener(v -> {
-            if (!demoConnected) {
-                startDemoSession();
-
-                Toast.makeText(this,
-                        "Demo mode only — VPN is not connected",
-                        Toast.LENGTH_LONG).show();
-            } else {
-                stopDemoSession();
-            }
-        });
+        connect.setOnClickListener(v -> requestVpnPermission());
 
         space(content, 28);
 
@@ -424,73 +398,54 @@ public class MainActivity extends Activity {
         popup.show();
     }
 
-    private void startDemoSession() {
-        demoConnected = true;
-        sessionStartElapsed = SystemClock.elapsedRealtime();
+    private void requestVpnPermission() {
+        Intent permissionIntent = VpnService.prepare(this);
 
-        status.setText("DEMO CONNECTED");
-        statusSub.setText("Demo session running");
-        connect.setText("⏻\nDISCONNECT");
-
-        updateSessionTimer();
-        timerHandler.removeCallbacks(timerRunnable);
-        timerHandler.postDelayed(timerRunnable, 1000);
-    }
-
-    private void stopDemoSession() {
-        demoConnected = false;
-        timerHandler.removeCallbacks(timerRunnable);
-
-        sessionStartElapsed = 0L;
-
-        status.setText("DISCONNECTED");
-        statusSub.setText("Ready to connect");
-        connect.setText("⏻\nCONNECT");
-
-        connectionTimeValue.setText("00:00:00");
-        dataUsageValue.setText("Demo only");
-    }
-
-    private void updateSessionTimer() {
-        if (!demoConnected || sessionStartElapsed == 0L) return;
-
-        long elapsedSeconds =
-                (SystemClock.elapsedRealtime() - sessionStartElapsed) / 1000L;
-
-        long hours = elapsedSeconds / 3600;
-        long minutes = (elapsedSeconds % 3600) / 60;
-        long seconds = elapsedSeconds % 60;
-
-        String time = String.format(
-                java.util.Locale.US,
-                "%02d:%02d:%02d",
-                hours, minutes, seconds
-        );
-
-        connectionTimeValue.setText(time);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-
-        if (demoConnected) {
-            updateSessionTimer();
-            timerHandler.removeCallbacks(timerRunnable);
-            timerHandler.postDelayed(timerRunnable, 1000);
+        if (permissionIntent != null) {
+            startActivityForResult(
+                    permissionIntent,
+                    VPN_PERMISSION_REQUEST
+            );
+        } else {
+            showPermissionGranted();
         }
     }
 
     @Override
-    protected void onPause() {
-        timerHandler.removeCallbacks(timerRunnable);
-        super.onPause();
+    protected void onActivityResult(
+            int requestCode,
+            int resultCode,
+            Intent data
+    ) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == VPN_PERMISSION_REQUEST) {
+            if (resultCode == RESULT_OK) {
+                showPermissionGranted();
+            } else {
+                status.setText("DISCONNECTED");
+                statusSub.setText("VPN permission denied");
+                connect.setText("⏻\\nCONNECT");
+
+                Toast.makeText(
+                        this,
+                        "VPN permission was not granted",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        }
     }
 
-    @Override
-    protected void onDestroy() {
-        timerHandler.removeCallbacks(timerRunnable);
-        super.onDestroy();
+    private void showPermissionGranted() {
+        status.setText("DISCONNECTED");
+        statusSub.setText("Permission granted — Tunnel not ready");
+        connect.setText("⏻\\nCONNECT");
+
+        Toast.makeText(
+                this,
+                "VPN permission granted. Tunnel engine is not ready yet.",
+                Toast.LENGTH_LONG
+        ).show();
     }
 
     private void selectProtocol(String protocol) {
