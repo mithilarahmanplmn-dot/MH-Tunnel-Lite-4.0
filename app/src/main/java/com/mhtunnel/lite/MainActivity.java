@@ -1,6 +1,7 @@
 package com.mhtunnel.lite;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,7 +26,7 @@ public class MainActivity extends Activity {
     private final int GOLD = Color.rgb(255, 195, 75);
     private final int WHITE = Color.WHITE;
 
-    private TextView status, connect, slow, v2ray;
+    private TextView status, connect, slow;
     private TextView statusSub;
     private TextView connectionTimeValue, pingValue, dataUsageValue;
 
@@ -268,22 +269,13 @@ public class MainActivity extends Activity {
         LinearLayout protocols = horizontal();
 
         slow = label("◈  SlowDNS", 13, WHITE, true);
-        v2ray = label("◇  V2Ray", 13, WHITE, true);
 
         padding(slow, 8, 15, 8, 15);
-        padding(v2ray, 8, 15, 8, 15);
 
         protocols.addView(slow,
-                new LinearLayout.LayoutParams(0, dp(55), 1));
-
-        View protocolGap = new View(this);
-        protocols.addView(protocolGap, params(10, 1));
-
-        protocols.addView(v2ray,
-                new LinearLayout.LayoutParams(0, dp(55), 1));
+                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(55)));
 
         slow.setOnClickListener(v -> selectProtocol("SlowDNS"));
-        v2ray.setOnClickListener(v -> selectProtocol("V2Ray"));
 
         content.addView(protocols);
         selectProtocol("SlowDNS");
@@ -412,9 +404,16 @@ public class MainActivity extends Activity {
         android.widget.PopupMenu popup =
                 new android.widget.PopupMenu(this, anchor);
 
+        popup.getMenu().add("Create SlowDNS Config");
         popup.getMenu().add("SlowDNS");
 
         popup.setOnMenuItemClickListener(item -> {
+            if ("Create SlowDNS Config".contentEquals(item.getTitle())) {
+                startActivity(new Intent(
+                        this, SlowDnsConfigActivity.class));
+                return true;
+            }
+
             selectProtocol("SlowDNS");
             Toast.makeText(this,
                     "SlowDNS selected",
@@ -495,24 +494,15 @@ public class MainActivity extends Activity {
     }
 
     private void selectProtocol(String protocol) {
-        selected = protocol;
+        selected = "SlowDNS";
 
         slow.setBackground(shape(
-                selected.equals("SlowDNS")
-                        ? Color.rgb(15, 75, 125) : PANEL,
-                selected.equals("SlowDNS")
-                        ? CYAN : Color.rgb(50, 60, 100),
-                14));
-
-        v2ray.setBackground(shape(
-                selected.equals("V2Ray")
-                        ? Color.rgb(65, 40, 125) : PANEL,
-                selected.equals("V2Ray")
-                        ? PURPLE : Color.rgb(50, 60, 100),
+                Color.rgb(15, 75, 125),
+                CYAN,
                 14));
 
         Toast.makeText(this,
-                protocol + " selected",
+                "SlowDNS selected",
                 Toast.LENGTH_SHORT).show();
     }
 

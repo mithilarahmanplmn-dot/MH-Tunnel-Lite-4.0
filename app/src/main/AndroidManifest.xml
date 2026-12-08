@@ -15,5 +15,9 @@
             </intent-filter>
 
         </activity>
+
+        <activity
+            android:name=".SlowDnsConfigActivity"
+            android:exported="false" />
     </application>
 </manifest>
