@@ -158,11 +158,11 @@ public class MainActivity extends Activity {
         // PREMIUM HEADER
         LinearLayout header = horizontal();
 
-        TextView menu = label("☰", 25, CYAN, true);
+        TextView menu = label("⋮", 30, CYAN, true);
         header.addView(menu, params(42, 48));
-        menu.setOnClickListener(v ->
-                Toast.makeText(this, "MH Tunnel Lite Menu",
-                        Toast.LENGTH_SHORT).show());
+        menu.setBackground(shape(PANEL,
+                Color.rgb(35, 75, 135), 14));
+        menu.setOnClickListener(v -> showProtocolMenu(menu));
 
         LinearLayout brand = vertical();
 
@@ -406,6 +406,23 @@ public class MainActivity extends Activity {
         root.addView(scroll);
 
         setContentView(root);
+    }
+
+    private void showProtocolMenu(View anchor) {
+        android.widget.PopupMenu popup =
+                new android.widget.PopupMenu(this, anchor);
+
+        popup.getMenu().add("SlowDNS");
+
+        popup.setOnMenuItemClickListener(item -> {
+            selectProtocol("SlowDNS");
+            Toast.makeText(this,
+                    "SlowDNS selected",
+                    Toast.LENGTH_SHORT).show();
+            return true;
+        });
+
+        popup.show();
     }
 
     private void startDemoSession() {
