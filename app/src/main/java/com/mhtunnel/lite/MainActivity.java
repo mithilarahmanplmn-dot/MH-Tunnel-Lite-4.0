@@ -437,15 +437,38 @@ private int dp(float value) {
     }
 
     private void showPermissionGranted() {
-        status.setText("DISCONNECTED");
-        statusSub.setText("Permission granted — Tunnel not ready");
-        connect.setText("⏻\\nCONNECT");
+        Intent serviceIntent =
+                new Intent(this, MhTunnelVpnService.class);
 
-        Toast.makeText(
-                this,
-                "VPN permission granted. Tunnel engine is not ready yet.",
-                Toast.LENGTH_LONG
-        ).show();
+        serviceIntent.setAction(
+                MhTunnelVpnService.ACTION_START
+        );
+
+        try {
+            startService(serviceIntent);
+
+            status.setText("DISCONNECTED");
+            statusSub.setText(
+                    "Service requested — Tunnel not connected"
+            );
+            connect.setText("⏻\\nCONNECT");
+
+            Toast.makeText(
+                    this,
+                    "VPN service start requested. Tunnel is not connected.",
+                    Toast.LENGTH_LONG
+            ).show();
+
+        } catch (RuntimeException error) {
+            status.setText("DISCONNECTED");
+            statusSub.setText("VPN service could not start");
+
+            Toast.makeText(
+                    this,
+                    "VPN service error: " + error.getMessage(),
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     private void selectProtocol(String protocol) {
