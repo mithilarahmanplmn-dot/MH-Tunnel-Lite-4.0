@@ -1,42 +1,52 @@
+
 package com.mhtunnel.lite;
 
 import android.app.Activity;
 import android.content.Intent;
 import android.net.VpnService;
+import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.PopupMenu;
 
 public class MainActivity extends Activity {
 
     private static final int VPN_PERMISSION_REQUEST = 1001;
 
-    private final int BG = Color.rgb(3, 6, 22);
-    private final int PANEL = Color.rgb(12, 19, 43);
-    private final int CYAN = Color.rgb(0, 220, 255);
-    private final int BLUE = Color.rgb(0, 105, 255);
-    private final int PURPLE = Color.rgb(145, 65, 255);
-    private final int GOLD = Color.rgb(255, 195, 75);
+    private final int BG = Color.rgb(2, 5, 20);
+    private final int PANEL = Color.rgb(5, 15, 40);
+    private final int CYAN = Color.rgb(0, 225, 255);
+    private final int BLUE = Color.rgb(0, 100, 255);
+    private final int GREEN = Color.rgb(0, 235, 100);
+    private final int PURPLE = Color.rgb(170, 30, 255);
     private final int WHITE = Color.WHITE;
 
-    private TextView status, connect, slow;
+    private TextView status;
     private TextView statusSub;
-    private TextView connectionTimeValue, pingValue, dataUsageValue;
+    private TextView connect;
+    private TextView protocolValue;
+    private TextView serverValue;
 
-    private String selected = "SlowDNS";
-private int dp(float value) {
+    private String selected = "SSH Direct";
+
+    private int dp(float value) {
         return (int) (value *
                 getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private GradientDrawable shape(int color, int stroke, int radius) {
+    private GradientDrawable shape(
+            int color, int stroke, int radius) {
+
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(dp(radius));
@@ -44,29 +54,24 @@ private int dp(float value) {
         if (stroke != 0) {
             d.setStroke(dp(1), stroke);
         }
+
         return d;
     }
 
-    private GradientDrawable gradient(int first, int second, int radius) {
+    private GradientDrawable gradient(
+            int first, int second, int radius) {
+
         GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{first, second}
-        );
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{first, second});
+
         d.setCornerRadius(dp(radius));
         return d;
     }
 
-    private GradientDrawable circleGradient(int first, int second) {
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{first, second}
-        );
-        d.setShape(GradientDrawable.OVAL);
-        d.setStroke(dp(2), Color.rgb(80, 175, 255));
-        return d;
-    }
+    private TextView text(
+            String value, int size, int color, boolean bold) {
 
-    private TextView label(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
@@ -76,6 +81,7 @@ private int dp(float value) {
         if (bold) {
             t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         }
+
         return t;
     }
 
@@ -92,33 +98,35 @@ private int dp(float value) {
         return l;
     }
 
-    private void space(LinearLayout parent, int height) {
-        View v = new View(this);
-        parent.addView(v, new LinearLayout.LayoutParams(1, dp(height)));
+    private void pad(View v, int l, int t, int r, int b) {
+        v.setPadding(dp(l), dp(t), dp(r), dp(b));
     }
 
-    private void padding(View view, int l, int t, int r, int b) {
-        view.setPadding(dp(l), dp(t), dp(r), dp(b));
-    }
-
-    private LinearLayout.LayoutParams params(int width, int height) {
+    private LinearLayout.LayoutParams lp(int w, int h) {
         return new LinearLayout.LayoutParams(
-                width == -1 ? -1 : dp(width),
-                height == -1 ? -1 : dp(height)
-        );
+                w == -1 ? -1 : dp(w),
+                h == -1 ? -1 : dp(h));
     }
 
-    private LinearLayout panel() {
-        LinearLayout p = vertical();
-        padding(p, 16, 15, 16, 15);
-        p.setBackground(shape(PANEL, Color.rgb(35, 65, 115), 20));
-        return p;
+    private void gap(LinearLayout parent, int height) {
+        View v = new View(this);
+        parent.addView(v, lp(1, height));
     }
 
-    private void addSectionTitle(LinearLayout parent, String text) {
-        TextView title = label(text, 11, CYAN, true);
-        title.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        parent.addView(title);
+    private LinearLayout card() {
+        LinearLayout l = vertical();
+        pad(l, 15, 13, 15, 13);
+        l.setBackground(shape(PANEL,
+                Color.rgb(35, 65, 125), 22));
+        return l;
+    }
+
+    private void section(
+            LinearLayout parent, String title) {
+
+        TextView t = text(title, 12, CYAN, true);
+        t.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        parent.addView(t);
     }
 
     @Override
@@ -128,36 +136,36 @@ private int dp(float value) {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
-        LinearLayout root = vertical();
-        root.setBackground(gradient(
-                BG, Color.rgb(17, 9, 48), 0
-        ));
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
+        scroll.setBackgroundColor(BG);
 
-        LinearLayout content = vertical();
-        padding(content, 18, 14, 18, 20);
+        LinearLayout root = vertical();
+        pad(root, 17, 13, 17, 18);
 
-        // PREMIUM HEADER
+        scroll.addView(root);
+
+        // HEADER
+
         LinearLayout header = horizontal();
 
-        TextView menu = label("⋮", 30, CYAN, true);
-        header.addView(menu, params(42, 48));
+        TextView menu = text("☰", 25, WHITE, true);
         menu.setBackground(shape(PANEL,
-                Color.rgb(35, 75, 135), 14));
-        menu.setOnClickListener(v -> showProtocolMenu(menu));
+                Color.rgb(20, 75, 145), 12));
+        header.addView(menu, lp(43, 45));
+
+        TextView logo = text("♛\nMH", 17, CYAN, true);
+        header.addView(logo, lp(53, 55));
 
         LinearLayout brand = vertical();
 
-        TextView brandName = label(
-                "MH TUNNEL LITE", 18, WHITE, true);
-        brandName.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        TextView brandName = text(
+                "MH Tunnel Lite", 19, WHITE, true);
+        brandName.setGravity(Gravity.LEFT);
 
-        TextView brandSub = label(
-                "PREMIUM NETWORK EXPERIENCE", 8, CYAN, true);
-        brandSub.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        TextView brandSub = text(
+                "Fast • Secure • Private", 9, CYAN, true);
+        brandSub.setGravity(Gravity.LEFT);
 
         brand.addView(brandName);
         brand.addView(brandSub);
@@ -165,237 +173,323 @@ private int dp(float value) {
         header.addView(brand,
                 new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView notification = label("♧", 24, GOLD, true);
-        header.addView(notification, params(42, 48));
+        TextView version = text("4.0", 13, WHITE, true);
+        version.setBackground(gradient(BLUE, CYAN, 30));
+        pad(version, 13, 7, 13, 7);
+        header.addView(version);
 
-        content.addView(header);
+        TextView more = text("⋮", 27, WHITE, true);
+        header.addView(more, lp(35, 45));
+        more.setOnClickListener(v -> showMenu(more));
 
-        space(content, 22);
+        root.addView(header);
 
-        // PREMIUM LOGO
-        TextView logo = label("♛\nMH", 31, WHITE, true);
-        logo.setBackground(gradient(PURPLE, BLUE, 30));
-        logo.setElevation(dp(15));
+        gap(root, 18);
 
-        LinearLayout.LayoutParams logoParams = params(108, 108);
-        logoParams.gravity = Gravity.CENTER;
-        content.addView(logo, logoParams);
+        // WORLD MAP AND SHIELD AREA
 
-        space(content, 13);
+        FrameLayout hero = new FrameLayout(this);
+        hero.setLayoutParams(lp(-1, 330));
 
-        TextView title = label(
-                "MH TUNNEL LITE", 23, WHITE, true);
-        content.addView(title);
+        TextView world = text("🌐", 205,
+                Color.rgb(0, 90, 190), true);
+        world.setAlpha(0.34f);
 
-        TextView tagline = label(
-                "FAST  •  PRIVATE  •  SECURE", 10, CYAN, true);
-        content.addView(tagline);
+        FrameLayout.LayoutParams worldParams =
+                new FrameLayout.LayoutParams(-1, -1);
+        worldParams.gravity = Gravity.CENTER;
+        hero.addView(world, worldParams);
 
-        space(content, 10);
+        LinearLayout center = vertical();
+        center.setGravity(Gravity.CENTER);
 
-        TextView premium = label(
-                "✦  PREMIUM EDITION  ✦", 9, GOLD, true);
-        premium.setBackground(shape(
-                Color.rgb(39, 28, 48),
-                Color.rgb(120, 85, 45), 30));
-        padding(premium, 15, 8, 15, 8);
+        TextView shield = text(
+                "⬡", 112, CYAN, true);
 
-        LinearLayout.LayoutParams premiumParams =
-                new LinearLayout.LayoutParams(-2, -2);
-        premiumParams.gravity = Gravity.CENTER;
-        content.addView(premium, premiumParams);
+        shield.setBackground(shape(
+                Color.rgb(3, 17, 48),
+                CYAN, 100));
 
-        space(content, 25);
+        shield.setElevation(dp(14));
 
-        // CONNECTION STATUS CARD
-        LinearLayout statusCard = panel();
+        LinearLayout.LayoutParams shieldParams =
+                lp(174, 174);
+        shieldParams.gravity = Gravity.CENTER;
+        center.addView(shield, shieldParams);
 
-        LinearLayout statusRow = horizontal();
+        TextView lock = text("🔒", 42, WHITE, true);
+        FrameLayout shieldFrame = new FrameLayout(this);
+        shieldFrame.addView(lock,
+                new FrameLayout.LayoutParams(-1, -1));
+        shieldFrame.setBackground(shape(
+                Color.TRANSPARENT, 0, 100));
 
-        TextView statusIcon = label(
-                "●", 17, GOLD, true);
-        statusRow.addView(statusIcon, params(30, 35));
+        shield.setOnClickListener(v -> requestVpnPermission());
 
-        LinearLayout statusText = vertical();
+        gap(center, 14);
 
-        status = label(
-                "DISCONNECTED", 13, WHITE, true);
-        status.setGravity(Gravity.LEFT);
+        status = text("DISCONNECTED", 24, WHITE, true);
+        center.addView(status);
 
-        statusSub = label(
-                "Ready to connect", 10,
-                Color.rgb(145, 165, 205), false);
-        statusSub.setGravity(Gravity.LEFT);
+        statusSub = text(
+                "Tap to connect...", 13, CYAN, true);
+        center.addView(statusSub);
 
-        statusText.addView(status);
-        statusText.addView(statusSub);
+        FrameLayout.LayoutParams centerParams =
+                new FrameLayout.LayoutParams(-1, -1);
+        centerParams.gravity = Gravity.CENTER;
+        hero.addView(center, centerParams);
 
-        statusRow.addView(statusText,
+        root.addView(hero);
+
+        // PROTOCOL AND SERVER CARD
+
+        LinearLayout connection = card();
+
+        LinearLayout protocolRow = horizontal();
+
+        TextView serverIcon = text("▤", 34, CYAN, true);
+        protocolRow.addView(serverIcon, lp(65, 65));
+
+        LinearLayout protocolText = vertical();
+        pad(protocolText, 12, 0, 0, 0);
+
+        protocolText.addView(text(
+                "Protocol", 13, CYAN, true));
+
+        protocolValue = text(
+                selected, 20, WHITE, true);
+        protocolValue.setGravity(Gravity.LEFT);
+        protocolText.addView(protocolValue);
+
+        protocolRow.addView(protocolText,
                 new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView ready = label(
-                "VPN READY", 9, CYAN, true);
-        ready.setBackground(shape(
-                Color.rgb(8, 49, 73),
-                Color.rgb(0, 140, 190), 20));
-        padding(ready, 11, 7, 11, 7);
-        statusRow.addView(ready);
+        TextView arrow = text("›", 35, WHITE, true);
+        protocolRow.addView(arrow, lp(35, 50));
 
-        statusCard.addView(statusRow);
-        content.addView(statusCard);
+        connection.addView(protocolRow);
 
-        space(content, 23);
+        View line = new View(this);
+        line.setBackgroundColor(
+                Color.rgb(40, 65, 115));
+        connection.addView(line, lp(-1, 1));
 
-        // PROTOCOL SELECTOR
-        addSectionTitle(content, "SELECT PROTOCOL");
-        space(content, 11);
+        gap(connection, 10);
 
-        LinearLayout protocols = horizontal();
+        LinearLayout serverRow = horizontal();
 
-        slow = label("◈  SlowDNS", 13, WHITE, true);
+        TextView globe = text("◎", 31, CYAN, true);
+        serverRow.addView(globe, lp(65, 42));
 
-        padding(slow, 8, 15, 8, 15);
+        LinearLayout serverText = vertical();
+        pad(serverText, 12, 0, 0, 0);
 
-        protocols.addView(slow,
-                new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(55)));
+        serverText.addView(text(
+                "Server", 13, CYAN, true));
 
-        slow.setOnClickListener(v -> selectProtocol("SlowDNS"));
+        serverValue = text(
+                "Not Selected", 15,
+                Color.rgb(165, 180, 215), true);
+        serverValue.setGravity(Gravity.LEFT);
 
-        content.addView(protocols);
-        selectProtocol("SlowDNS");
+        serverText.addView(serverValue);
+        serverRow.addView(serverText);
 
-        space(content, 29);
+        connection.addView(serverRow);
+
+        root.addView(connection);
+
+        View.OnClickListener protocolClick =
+                v -> showProtocolMenu(v);
+
+        connection.setOnClickListener(protocolClick);
+        protocolValue.setOnClickListener(protocolClick);
+
+        gap(root, 18);
 
         // CONNECT BUTTON
-        TextView connectCaption = label(
-                "TAP TO START YOUR SESSION", 10,
-                Color.rgb(155, 175, 220), true);
-        content.addView(connectCaption);
 
-        space(content, 15);
+        connect = text(
+                "ϟ   CONNECT", 24, WHITE, true);
 
-        LinearLayout connectOuter = vertical();
-        connectOuter.setGravity(Gravity.CENTER);
+        connect.setBackground(gradient(BLUE, CYAN, 60));
+        connect.setElevation(dp(10));
 
-        connect = label("⏻\nCONNECT", 22, WHITE, true);
-        connect.setBackground(circleGradient(BLUE, PURPLE));
-        connect.setElevation(dp(18));
+        LinearLayout.LayoutParams connectParams =
+                lp(-1, 76);
+        root.addView(connect, connectParams);
 
-        LinearLayout.LayoutParams connectParams = params(166, 166);
-        connectParams.gravity = Gravity.CENTER;
-        connectOuter.addView(connect, connectParams);
+        connect.setOnClickListener(
+                v -> requestVpnPermission());
 
-        content.addView(connectOuter);
+        gap(root, 18);
 
-        connect.setOnClickListener(v -> requestVpnPermission());
+        // STATISTICS
 
-        space(content, 28);
+        LinearLayout row1 = horizontal();
 
-        // SPEED STATISTICS
-        addSectionTitle(content, "LIVE NETWORK STATISTICS");
-        space(content, 11);
+        row1.addView(statCard(
+                "↓", "Download", "-- KB/s", CYAN),
+                new LinearLayout.LayoutParams(0, dp(105), 1));
 
-        LinearLayout stats = horizontal();
+        View gap1 = new View(this);
+        row1.addView(gap1, lp(9, 1));
 
-        stats.addView(statCard(
-                "↑  UPLOAD", "--", "KB/s", CYAN));
+        row1.addView(statCard(
+                "↑", "Upload", "-- KB/s", GREEN),
+                new LinearLayout.LayoutParams(0, dp(105), 1));
 
-        View statGap = new View(this);
-        stats.addView(statGap, params(10, 1));
+        root.addView(row1);
 
-        stats.addView(statCard(
-                "↓  DOWNLOAD", "--", "KB/s", PURPLE));
+        gap(root, 10);
 
-        content.addView(stats);
+        LinearLayout row2 = horizontal();
 
-        space(content, 13);
+        row2.addView(statCard(
+                "◷", "Duration", "00:00:00", PURPLE),
+                new LinearLayout.LayoutParams(0, dp(105), 1));
 
-        // CONNECTION DETAILS
-        LinearLayout details = panel();
+        View gap2 = new View(this);
+        row2.addView(gap2, lp(9, 1));
 
-        TextView detailsTitle = label(
-                "CONNECTION DETAILS", 11, CYAN, true);
-        detailsTitle.setGravity(Gravity.LEFT);
-        details.addView(detailsTitle);
+        row2.addView(statCard(
+                "▤", "Data Used", "--", GREEN),
+                new LinearLayout.LayoutParams(0, dp(105), 1));
 
-        space(details, 9);
+        root.addView(row2);
 
-        connectionTimeValue = label(
-                "00:00:00", 11, WHITE, true);
-        pingValue = label(
-                "-- ms", 11, WHITE, true);
-        dataUsageValue = label(
-                "Demo only", 11, GOLD, true);
-
-        details.addView(infoRow(
-                "Connection Time", connectionTimeValue));
-        details.addView(infoRow(
-                "Ping", pingValue));
-        details.addView(infoRow(
-                "Data Usage", dataUsageValue));
-
-        content.addView(details);
-
-        space(content, 23);
+        gap(root, 19);
 
         // BOTTOM NAVIGATION
+
         LinearLayout nav = horizontal();
 
         nav.setBackground(shape(
-                Color.rgb(10, 16, 39),
-                Color.rgb(48, 65, 115), 20));
+                Color.rgb(5, 13, 35),
+                Color.rgb(25, 70, 145), 23));
 
-        padding(nav, 5, 12, 5, 12);
+        pad(nav, 5, 12, 5, 12);
 
-        nav.addView(navItem("⌂", "HOME", CYAN));
-        nav.addView(navItem("⚙", "SETTINGS", WHITE));
-        nav.addView(navItem("ⓘ", "ABOUT", WHITE));
-        nav.addView(navItem("⋮", "MORE", WHITE));
+        nav.addView(navItem("⌂", "Home", CYAN));
+        nav.addView(navItem("▰", "Profiles", WHITE));
+        nav.addView(navItem("⚙", "Settings", WHITE));
+        nav.addView(navItem("ⓘ", "About", WHITE));
 
-        content.addView(nav);
+        root.addView(nav);
 
-        space(content, 16);
+        gap(root, 15);
 
-        TextView footer = label(
-                "POWERED BY MH TUNNEL LITE", 9,
-                Color.rgb(125, 145, 190), true);
-        content.addView(footer);
+        TextView footer = text(
+                "Mahamudul Hasan Apps", 13,
+                Color.rgb(100, 220, 255), true);
+        root.addView(footer);
 
-        space(content, 8);
+        TextView footer2 = text(
+                "♛  Powered by MH Tunnel Lite  ♛",
+                11, WHITE, true);
+        root.addView(footer2);
 
-        TextView copyright = label(
-                "PREMIUM NETWORK EXPERIENCE", 8,
-                Color.rgb(90, 110, 155), false);
-        content.addView(copyright);
-
-        scroll.addView(content);
-        root.addView(scroll);
-
-        setContentView(root);
+        setContentView(scroll);
     }
 
-    private void showProtocolMenu(View anchor) {
-        android.widget.PopupMenu popup =
-                new android.widget.PopupMenu(this, anchor);
+    private LinearLayout statCard(
+            String icon, String heading,
+            String value, int accent) {
 
+        LinearLayout box = card();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout top = horizontal();
+
+        top.addView(text(icon, 25, accent, true),
+                lp(35, 35));
+
+        TextView title = text(
+                heading, 13, accent, true);
+        title.setGravity(Gravity.LEFT);
+
+        top.addView(title);
+
+        box.addView(top);
+
+        TextView number = text(
+                value, 17, WHITE, true);
+        number.setGravity(Gravity.LEFT);
+        box.addView(number);
+
+        return box;
+    }
+
+    private LinearLayout navItem(
+            String icon, String name, int color) {
+
+        LinearLayout item = vertical();
+        item.setGravity(Gravity.CENTER);
+
+        item.addView(text(icon, 25, color, true));
+        item.addView(text(name, 11, color, true));
+
+        item.setLayoutParams(
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        item.setOnClickListener(v -> {
+            if (name.equals("Home")) {
+                return;
+            }
+
+            Toast.makeText(this,
+                    name + " screen coming soon",
+                    Toast.LENGTH_SHORT).show();
+        });
+
+        return item;
+    }
+
+    private void showMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+
+        popup.getMenu().add("Select Protocol");
         popup.getMenu().add("Create SlowDNS Config");
-        popup.getMenu().add("SlowDNS");
 
         popup.setOnMenuItemClickListener(item -> {
-            if ("Create SlowDNS Config".contentEquals(item.getTitle())) {
+            if (item.getTitle().toString()
+                    .equals("Create SlowDNS Config")) {
+
                 startActivity(new Intent(
                         this, SlowDnsConfigActivity.class));
                 return true;
             }
 
-            selectProtocol("SlowDNS");
-            Toast.makeText(this,
-                    "SlowDNS selected",
-                    Toast.LENGTH_SHORT).show();
+            showProtocolMenu(anchor);
             return true;
         });
 
         popup.show();
+    }
+
+    private void showProtocolMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+
+        popup.getMenu().add("SSH Direct");
+        popup.getMenu().add("SlowDNS");
+        popup.getMenu().add("V2Ray");
+
+        popup.setOnMenuItemClickListener(item -> {
+            selectProtocol(item.getTitle().toString());
+            return true;
+        });
+
+        popup.show();
+    }
+
+    private void selectProtocol(String protocol) {
+        selected = protocol;
+        protocolValue.setText(protocol);
+
+        Toast.makeText(this,
+                protocol + " selected",
+                Toast.LENGTH_SHORT).show();
     }
 
     private void requestVpnPermission() {
@@ -404,8 +498,7 @@ private int dp(float value) {
         if (permissionIntent != null) {
             startActivityForResult(
                     permissionIntent,
-                    VPN_PERMISSION_REQUEST
-            );
+                    VPN_PERMISSION_REQUEST);
         } else {
             showPermissionGranted();
         }
@@ -415,9 +508,10 @@ private int dp(float value) {
     protected void onActivityResult(
             int requestCode,
             int resultCode,
-            Intent data
-    ) {
-        super.onActivityResult(requestCode, resultCode, data);
+            Intent data) {
+
+        super.onActivityResult(
+                requestCode, resultCode, data);
 
         if (requestCode == VPN_PERMISSION_REQUEST) {
             if (resultCode == RESULT_OK) {
@@ -425,13 +519,9 @@ private int dp(float value) {
             } else {
                 status.setText("DISCONNECTED");
                 statusSub.setText("VPN permission denied");
-                connect.setText("⏻\\nCONNECT");
-
-                Toast.makeText(
-                        this,
+                Toast.makeText(this,
                         "VPN permission was not granted",
-                        Toast.LENGTH_SHORT
-                ).show();
+                        Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -441,117 +531,30 @@ private int dp(float value) {
                 new Intent(this, MhTunnelVpnService.class);
 
         serviceIntent.setAction(
-                MhTunnelVpnService.ACTION_START
-        );
+                MhTunnelVpnService.ACTION_START);
 
         try {
-            startService(serviceIntent);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
 
             status.setText("DISCONNECTED");
             statusSub.setText(
-                    "Service requested — Tunnel not connected"
-            );
-            connect.setText("⏻\\nCONNECT");
+                    "Service requested — Tunnel not connected");
 
-            Toast.makeText(
-                    this,
-                    "VPN service start requested. Tunnel is not connected.",
-                    Toast.LENGTH_LONG
-            ).show();
+            Toast.makeText(this,
+                    "Tunnel engine is not connected yet",
+                    Toast.LENGTH_LONG).show();
 
-        } catch (RuntimeException error) {
+        } catch (Exception error) {
             status.setText("DISCONNECTED");
-            statusSub.setText("VPN service could not start");
+            statusSub.setText("Service could not start");
 
-            Toast.makeText(
-                    this,
-                    "VPN service error: " + error.getMessage(),
-                    Toast.LENGTH_LONG
-            ).show();
+            Toast.makeText(this,
+                    "Service error: " + error.getMessage(),
+                    Toast.LENGTH_LONG).show();
         }
-    }
-
-    private void selectProtocol(String protocol) {
-        selected = "SlowDNS";
-
-        slow.setBackground(shape(
-                Color.rgb(15, 75, 125),
-                CYAN,
-                14));
-
-        Toast.makeText(this,
-                "SlowDNS selected",
-                Toast.LENGTH_SHORT).show();
-    }
-
-    private LinearLayout statCard(
-            String heading, String value, String unit, int accent) {
-
-        LinearLayout card = panel();
-
-        TextView title = label(heading, 10, accent, true);
-        title.setGravity(Gravity.LEFT);
-        card.addView(title);
-
-        space(card, 9);
-
-        LinearLayout valueRow = horizontal();
-
-        TextView number = label(value, 20, WHITE, true);
-        number.setGravity(Gravity.LEFT);
-        valueRow.addView(number);
-
-        TextView unitText = label(
-                " " + unit, 9,
-                Color.rgb(155, 175, 215), true);
-        valueRow.addView(unitText);
-
-        card.addView(valueRow);
-
-        card.setLayoutParams(
-                new LinearLayout.LayoutParams(0, -2, 1));
-
-        return card;
-    }
-
-    private LinearLayout infoRow(String name, TextView right) {
-        LinearLayout row = horizontal();
-
-        TextView left = label(
-                name, 11,
-                Color.rgb(160, 180, 220), false);
-        left.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
-
-        right.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-
-        row.addView(left,
-                new LinearLayout.LayoutParams(0, dp(37), 1));
-        row.addView(right);
-
-        return row;
-    }
-
-    private LinearLayout navItem(
-            String icon, String name, int color) {
-
-        LinearLayout item = vertical();
-
-        item.setGravity(Gravity.CENTER);
-
-        item.addView(label(icon, 22, color, true));
-        item.addView(label(name, 8, color, true));
-
-        item.setLayoutParams(
-                new LinearLayout.LayoutParams(0, -2, 1));
-
-        item.setOnClickListener(v -> {
-            if (!name.equals("HOME")) {
-                Toast.makeText(this,
-                        name + " screen coming later",
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
-
-        return item;
     }
 }
