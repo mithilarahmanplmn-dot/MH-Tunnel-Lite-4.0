@@ -47,13 +47,13 @@ public final class DnsTunnelConfig {
             if (resolverAddress == null || resolverAddress.trim().isEmpty())
                 throw new IllegalArgumentException("DNS resolver address is required");
             if (resolverAddress.length() > 253 || resolverAddress.indexOf(' ') >= 0 ||
-                    resolverAddress.indexOf('\\n') >= 0 || resolverAddress.indexOf('\\r') >= 0)
+                    resolverAddress.indexOf('\n') >= 0 || resolverAddress.indexOf('\r') >= 0)
                 throw new IllegalArgumentException("Invalid DNS resolver address");
             if (resolverPort < 1 || resolverPort > 65535)
                 throw new IllegalArgumentException("DNS resolver port must be 1-65535");
             if (publicKey == null || publicKey.trim().isEmpty())
                 throw new IllegalArgumentException("DNSTT server public key is required");
-            if (publicKey.length() > 4096 || publicKey.indexOf('\\n') >= 0 || publicKey.indexOf('\\r') >= 0)
+            if (publicKey.length() > 4096 || publicKey.indexOf('\n') >= 0 || publicKey.indexOf('\r') >= 0)
                 throw new IllegalArgumentException("Invalid DNSTT public key");
             if (username == null || username.trim().isEmpty() || username.length() > 128)
                 throw new IllegalArgumentException("Invalid tunnel username");

@@ -1,4 +1,4 @@
-ackage com.mhtunnel.lite;
+package com.mhtunnel.lite;
 
 import android.content.Context;
 import android.content.Intent;
