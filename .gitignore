@@ -1,0 +1,15 @@
+.gradle/
+build/
+**/build/
+build-temp/
+local.properties
+.idea/
+*.bak
+*.tmp
+*.log
+libxray.so
+app/libs/libXray-sources.jar
+app/libs/libxray-classes-temp.jar
+MH-Tunnel-Lite-4.0/
+app/libs/libXray.aar
+dist/

@@ -1,10 +1,11 @@
+
 name: Build libXray Android AAR
 
 on:
   workflow_dispatch:
   push:
-    paths:
-      - ".github/workflows/build-libxray.yml"
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -71,7 +72,6 @@ jobs:
           cp libxray-src/libXray.aar dist/libxray-android/
           cp libxray-src/libXray-sources.jar dist/libxray-android/
           sha256sum dist/libxray-android/* > dist/libxray-android/SHA256SUMS.txt
-          unzip -l dist/libxray-android/libXray-sources.jar > dist/libxray-android/SOURCES-LIST.txt
 
       - name: Upload libXray AAR
         uses: actions/upload-artifact@v4

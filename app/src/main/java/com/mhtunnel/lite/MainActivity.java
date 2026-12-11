@@ -2,7 +2,10 @@
 package com.mhtunnel.lite;
 
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,6 +41,54 @@ public class MainActivity extends Activity {
     private TextView serverValue;
 
     private String selected = "SSH Direct";
+    private boolean vpnStateReceiverRegistered;
+
+    private final BroadcastReceiver vpnStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || !MhTunnelVpnService.ACTION_STATE.equals(intent.getAction())) {
+                return;
+            }
+            String state = intent.getStringExtra(MhTunnelVpnService.EXTRA_STATE);
+            if (state == null) return;
+
+            if (MhTunnelVpnService.STATE_STOPPED.equals(state)) {
+                showVpnStatus("DISCONNECTED", "VPN service stopped");
+            } else if (MhTunnelVpnService.STATE_PERMISSION_REQUIRED.equals(state)) {
+                showVpnStatus("DISCONNECTED", "VPN permission is required");
+            } else if (MhTunnelVpnService.STATE_READY_NO_ENGINE.equals(state)) {
+                showVpnStatus("NOT CONNECTED", "Permission granted; tunnel engine is not attached");
+            } else if (MhTunnelVpnService.STATE_ERROR.equals(state)) {
+                showVpnStatus("DISCONNECTED", "VPN service could not start");
+            }
+        }
+    };
+
+    private void showVpnStatus(String title, String detail) {
+        if (status != null) status.setText(title);
+        if (statusSub != null) statusSub.setText(detail);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        IntentFilter filter = new IntentFilter(MhTunnelVpnService.ACTION_STATE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(vpnStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(vpnStateReceiver, filter);
+        }
+        vpnStateReceiverRegistered = true;
+    }
+
+    @Override
+    protected void onStop() {
+        if (vpnStateReceiverRegistered) {
+            unregisterReceiver(vpnStateReceiver);
+            vpnStateReceiverRegistered = false;
+        }
+        super.onStop();
+    }
 
     private int dp(float value) {
         return (int) (value *
@@ -540,17 +591,14 @@ public class MainActivity extends Activity {
                 startService(serviceIntent);
             }
 
-            status.setText("DISCONNECTED");
-            statusSub.setText(
-                    "Service requested — Tunnel not connected");
+            showVpnStatus("STARTING", "Waiting for VPN service status");
 
             Toast.makeText(this,
                     "Tunnel engine is not connected yet",
                     Toast.LENGTH_LONG).show();
 
         } catch (Exception error) {
-            status.setText("DISCONNECTED");
-            statusSub.setText("Service could not start");
+            showVpnStatus("DISCONNECTED", "Service could not start");
 
             Toast.makeText(this,
                     "Service error: " + error.getMessage(),
