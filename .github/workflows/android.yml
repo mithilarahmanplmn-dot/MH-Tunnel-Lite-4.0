@@ -1,5 +1,5 @@
 
-ame: MH Tunnel Lite Android Build
+name: MH Tunnel Lite Android Build
 
 on:
   workflow_run:
