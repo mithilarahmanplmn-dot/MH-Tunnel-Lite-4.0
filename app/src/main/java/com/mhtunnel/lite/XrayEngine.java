@@ -1,4 +1,4 @@
-package com.mhtunnel.lite;
+ackage com.mhtunnel.lite;
 
 import java.io.Closeable;
 import java.util.concurrent.ExecutorService;
@@ -51,38 +51,43 @@ public final class XrayEngine implements Closeable {
     }
 
     public boolean isRunning() {
-        return state == State.RUNNING && session != null;
+        XrayCoreAdapter.Session current = session;
+
+        if (state != State.RUNNING || current == null) {
+            return false;
+        }
+
+        try {
+            return current.isReady();
+        } catch (RuntimeException error) {
+            return false;
+        }
     }
 
     public void start(final XrayProfile profile) {
 
         if (profile == null) {
             throw new IllegalArgumentException(
-                    "Xray profile is required");
+                    "Xray profile is required"
+            );
         }
-
-        if (closed.get()) {
-            throw new IllegalStateException(
-                    "Xray engine is closed");
-        }
-
-        final long requestId;
 
         synchronized (lock) {
 
             if (closed.get()) {
                 throw new IllegalStateException(
-                        "Xray engine is closed");
+                        "Xray engine is closed"
+                );
             }
 
             stopLocked();
 
-            requestId = ++generation;
+            final long requestId = ++generation;
 
             if (adapter == null) {
                 publish(
                         State.ENGINE_UNAVAILABLE,
-                        "No Xray/libXray adapter is installed."
+                        "No Xray adapter is installed"
                 );
                 return;
             }
@@ -100,12 +105,13 @@ public final class XrayEngine implements Closeable {
 
     private void startInternal(
             XrayProfile profile,
-            long requestId) {
+            long requestId
+    ) {
 
-        final AtomicBoolean readyReceived =
+        AtomicBoolean readyReceived =
                 new AtomicBoolean(false);
 
-        final AtomicBoolean callbackFailed =
+        AtomicBoolean callbackFailed =
                 new AtomicBoolean(false);
 
         try {
@@ -132,9 +138,7 @@ public final class XrayEngine implements Closeable {
                             return;
                         }
 
-                        XrayCoreAdapter.Session current = session;
-
-                        if (current != null) {
+                        if (session != null) {
                             publish(
                                     State.RUNNING,
                                     "Xray core is ready"
@@ -146,14 +150,15 @@ public final class XrayEngine implements Closeable {
                 @Override
                 public void onError(
                         String message,
-                        Throwable error) {
+                        Throwable error
+                ) {
 
                     callbackFailed.set(true);
 
                     synchronized (lock) {
 
-                        if (requestId != generation
-                                || closed.get()) {
+                        if (closed.get()
+                                || requestId != generation) {
                             return;
                         }
 
@@ -161,13 +166,10 @@ public final class XrayEngine implements Closeable {
 
                         if (detail == null
                                 || detail.trim().isEmpty()) {
-                            detail = error == null
-                                    ? "Xray core error"
-                                    : safeMessage(error);
+                            detail = safeMessage(error);
                         }
 
                         publish(State.ERROR, detail);
-
                         stopSessionLocked();
                     }
                 }
@@ -175,7 +177,8 @@ public final class XrayEngine implements Closeable {
 
             if (created == null) {
                 throw new IllegalStateException(
-                        "Xray adapter returned no session");
+                        "Xray adapter returned no session"
+                );
             }
 
             synchronized (lock) {
@@ -190,11 +193,10 @@ public final class XrayEngine implements Closeable {
 
                 session = created;
 
-                /*
-                 * onReady() may arrive before adapter.start()
-                 * returns. Check the recorded callback here.
-                 */
-                if (readyReceived.get()) {
+                boolean ready =
+                        readyReceived.get() || created.isReady();
+
+                if (ready) {
                     publish(
                             State.RUNNING,
                             "Xray core is ready"
@@ -225,8 +227,7 @@ public final class XrayEngine implements Closeable {
 
         XrayCoreAdapter.Session current = session;
 
-        if (current == null
-                || state != State.RUNNING) {
+        if (current == null || !isRunning()) {
             return;
         }
 
@@ -237,12 +238,10 @@ public final class XrayEngine implements Closeable {
         }
 
         try {
-
             callback.onTraffic(
                     current.getUploadBytes(),
                     current.getDownloadBytes()
             );
-
         } catch (RuntimeException ignored) {
             // Ignore temporary statistics errors.
         }
@@ -253,7 +252,6 @@ public final class XrayEngine implements Closeable {
         synchronized (lock) {
 
             generation++;
-
             stopLocked();
 
             publish(
@@ -281,45 +279,23 @@ public final class XrayEngine implements Closeable {
         session = null;
 
         if (old != null) {
-
             try {
                 old.stop();
-
             } catch (RuntimeException ignored) {
-                // Native stop errors must not crash the app.
+                // Prevent native stop errors from crashing the app.
             }
         }
     }
 
-    private void publishIfCurrent(
-            long requestId,
-            State next,
-            String detail) {
-
-        synchronized (lock) {
-
-            if (requestId != generation
-                    || closed.get()) {
-                return;
-            }
-
-            publish(next, detail);
-        }
-    }
-
-    private void publish(
-            State next,
-            String detail) {
+    private void publish(State next, String detail) {
 
         state = next;
 
         Listener callback = listener;
 
         if (callback != null) {
-
             try {
                 callback.onStateChanged(next, detail);
-
             } catch (RuntimeException ignored) {
                 // Listener errors must not crash the engine.
             }
@@ -349,7 +325,6 @@ public final class XrayEngine implements Closeable {
         synchronized (lock) {
 
             generation++;
-
             stopLocked();
 
             publish(
